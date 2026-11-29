@@ -13,6 +13,9 @@ from typing import Iterable
 @dataclass(frozen=True)
 class Bar:
     timestamp: datetime
+    open: float
+    high: float
+    low: float
     close: float
 
 
@@ -34,15 +37,28 @@ class BacktestResult:
     trades: tuple[Trade, ...]
 
 
+def _validate_ohlc(open_price: float, high: float, low: float, close: float) -> None:
+    prices = (open_price, high, low, close)
+    if any(not math.isfinite(price) or price <= 0 for price in prices):
+        raise ValueError("OHLC prices must be finite positive numbers")
+    if high < max(open_price, close) or low > min(open_price, close):
+        raise ValueError(
+            "high must be at least open and close; low must be at most open and close"
+        )
+
+
 def load_bars(path: str | Path) -> list[Bar]:
-    """Load timestamp and close columns from a CSV file."""
+    """Load timezone-aware OHLC candle data from a CSV file."""
     bars: list[Bar] = []
     with Path(path).open(newline="", encoding="utf-8") as file:
         reader = csv.DictReader(file)
-        if reader.fieldnames is None or not {"timestamp", "close"}.issubset(
+        required_columns = {"timestamp", "open", "high", "low", "close"}
+        if reader.fieldnames is None or not required_columns.issubset(
             reader.fieldnames
         ):
-            raise ValueError("CSV must contain 'timestamp' and 'close' columns")
+            raise ValueError(
+                "CSV must contain 'timestamp', 'open', 'high', 'low', and 'close' columns"
+            )
 
         for row_number, row in enumerate(reader, start=2):
             try:
@@ -50,9 +66,11 @@ def load_bars(path: str | Path) -> list[Bar]:
                 if timestamp.tzinfo is None or timestamp.utcoffset() is None:
                     raise ValueError("timestamp must include a timezone")
                 timestamp = timestamp.astimezone(timezone.utc)
+                open_price = float(row["open"])
+                high = float(row["high"])
+                low = float(row["low"])
                 close = float(row["close"])
-                if not math.isfinite(close) or close <= 0:
-                    raise ValueError("close must be a finite positive number")
+                _validate_ohlc(open_price, high, low, close)
             except (TypeError, ValueError) as error:
                 raise ValueError(f"Invalid CSV row {row_number}: {error}") from error
 
@@ -60,7 +78,15 @@ def load_bars(path: str | Path) -> list[Bar]:
                 raise ValueError(
                     f"Invalid CSV row {row_number}: timestamps must be strictly increasing"
                 )
-            bars.append(Bar(timestamp=timestamp, close=close))
+            bars.append(
+                Bar(
+                    timestamp=timestamp,
+                    open=open_price,
+                    high=high,
+                    low=low,
+                    close=close,
+                )
+            )
 
     if len(bars) < 2:
         raise ValueError("CSV must contain at least two price bars")
@@ -75,7 +101,7 @@ def run_backtest(
     spread: float = 0.0,
     commission_per_unit: float = 0.0,
 ) -> BacktestResult:
-    """Run a one-unit long/flat backtest, filling each signal on the next bar."""
+    """Run a one-unit long/flat backtest, filling each signal on the next bar close."""
     bars = tuple(bars)
     targets = tuple(targets)
     if len(bars) < 2:
@@ -93,8 +119,7 @@ def run_backtest(
     for bar in bars:
         if bar.timestamp.tzinfo is None or bar.timestamp.utcoffset() is None:
             raise ValueError("Bar timestamps must include a timezone")
-        if not math.isfinite(bar.close) or bar.close <= 0:
-            raise ValueError("Bar closes must be finite positive numbers")
+        _validate_ohlc(bar.open, bar.high, bar.low, bar.close)
     for previous, current in zip(bars, bars[1:]):
         if current.timestamp <= previous.timestamp:
             raise ValueError("Bar timestamps must be strictly increasing")
