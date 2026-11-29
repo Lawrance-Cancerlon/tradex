@@ -9,7 +9,7 @@ from .strategies import moving_average_targets
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run a simple historical backtest.")
     parser.add_argument(
-        "csv", help="CSV file with timezone-aware timestamp and close columns"
+        "csv", help="CSV file with timezone-aware timestamp and OHLC candle columns"
     )
     parser.add_argument("--fast-window", type=int, default=3)
     parser.add_argument("--slow-window", type=int, default=5)

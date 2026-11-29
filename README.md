@@ -85,10 +85,13 @@ broker secrets to the browser.
 
 ## Development
 
-The first backend MVP is a dependency-free historical backtester. It accepts a
-CSV with timezone-aware `timestamp` and `close` columns and runs a simple
-moving-average example strategy. Signals execute at the next bar's close; the
-simulator supports a full bid/ask spread and per-unit commissions.
+The first backend MVP is a dependency-free historical backtester. It accepts
+OHLC candlesticks in a CSV with timezone-aware `timestamp`, `open`, `high`,
+`low`, and `close` columns and runs a simple moving-average example strategy.
+Each candle is validated so its high and low contain its open and close. Signals
+execute at the next bar's close; the simulator supports a full bid/ask spread
+and per-unit commissions. Strategies can currently use the close series; the
+full candle is available for future strategy logic and chart rendering.
 
 Run its tests from the repository root:
 
@@ -105,9 +108,10 @@ PYTHONPATH=services/backtest/src python3 -m tradex_backtest.cli \
   --fast-window 2 --slow-window 3 --spread 0.5 --commission-per-unit 0.1
 ```
 
-This is a minimal research tool, not a broker integration. It models one unit
-of a long/flat position and does not account for contract sizing, financing,
-slippage beyond the configured spread, or live execution behavior.
+This is a minimal research tool, not a broker integration or chart UI. It
+models one unit of a long/flat position and does not account for contract
+sizing, financing, intrabar fills, slippage beyond the configured spread, or
+live execution behavior.
 
 ## Safety
 
