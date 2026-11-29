@@ -85,9 +85,29 @@ broker secrets to the browser.
 
 ## Development
 
-The project is under active development and does not yet have a verified
-end-to-end setup procedure. Setup and run instructions will be added when the
-initial application scaffold and dependencies are in place.
+The first backend MVP is a dependency-free historical backtester. It accepts a
+CSV with timezone-aware `timestamp` and `close` columns and runs a simple
+moving-average example strategy. Signals execute at the next bar's close; the
+simulator supports a full bid/ask spread and per-unit commissions.
+
+Run its tests from the repository root:
+
+```bash
+PYTHONPATH=services/backtest/src python3 -m unittest discover \
+  -s services/backtest/tests -v
+```
+
+Run the sample:
+
+```bash
+PYTHONPATH=services/backtest/src python3 -m tradex_backtest.cli \
+  services/backtest/examples/xauusd_sample.csv \
+  --fast-window 2 --slow-window 3 --spread 0.5 --commission-per-unit 0.1
+```
+
+This is a minimal research tool, not a broker integration. It models one unit
+of a long/flat position and does not account for contract sizing, financing,
+slippage beyond the configured spread, or live execution behavior.
 
 ## Safety
 
