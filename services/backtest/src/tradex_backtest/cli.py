@@ -42,3 +42,7 @@ def main() -> None:
     print(f"Net P&L: {result.net_pnl:.2f}")
     print(f"Final balance: {result.final_balance:.2f}")
     print(f"Maximum drawdown: {result.max_drawdown:.2f}")
+
+
+if __name__ == "__main__":
+    main()
